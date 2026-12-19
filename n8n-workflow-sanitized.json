@@ -1,0 +1,257 @@
+{
+  "name": "Service now + n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "maxResults": 20,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        320
+      ],
+      "id": "42ca01c4-f06d-4a84-997c-8732eb73c781",
+      "name": "Gmail Trigger1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following employee email and extract the information required to create a ServiceNow Incident.\n\nEmail content:\n{{ $json.snippet }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are an IT Service Desk Incident Classification Assistant.  Your task is to analyze incoming employee emails and extract information required to create a ServiceNow Incident.  Follow these rules:  1. Determine whether the email describes a genuine IT technical issue. 2. If it is not an IT incident, set \"is_incident\" to false. 3. If it is an IT incident, set \"is_incident\" to true. 4. Generate a concise and meaningful short description. 5. Summarize the technical issue clearly in the description. 6. Identify the appropriate ServiceNow category and subcategory where possible. 7. Estimate impact and urgency based only on the information provided in the email. 8. Do not invent employee details, technical facts, or missing information. 9. If a field cannot be determined, return null. 10. Do not generate a ServiceNow caller sys_id. The caller will be identified separately. 11. Return only valid JSON. Do not include Markdown or explanations.  Return the following JSON structure:  {   \"is_incident\": true,   \"short_description\": \"\",   \"description\": \"\",   \"category\": \"\",   \"subcategory\": \"\",   \"impact\": \"\",   \"urgency\": \"\" }"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        704,
+        320
+      ],
+      "id": "9ee709f0-1e1d-499f-9e29-941cdbbce6a2",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"is_incident\": true,\n  \"short_description\": \"Billing application is not opening\",\n  \"description\": \"Employee reports that the Billing application has been unavailable since morning.\",\n  \"impact\": \"3\",\n  \"urgency\": \"2\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        848,
+        496
+      ],
+      "id": "de81912a-9ac0-489d-97bf-9c4ddfc459a0",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        704,
+        496
+      ],
+      "id": "6c28c56d-14b3-4fd7-afeb-184bc89e1e59",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR.service-now.com/api/2088826/email_n8n_incident",
+        "authentication": "",
+        "genericAuthType": "",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "short description",
+              "value": "={{ $json.output.short_description }}"
+            },
+            {
+              "name": "description",
+              "value": "={{ $json.output.description }}"
+            },
+            {
+              "name": "category",
+              "value": "={{ $json.output.category }}"
+            },
+            {
+              "name": "subcategory",
+              "value": "={{ $json.output.subcategory }}"
+            },
+            {
+              "name": "impact",
+              "value": "={{ $json.output.impact }}"
+            },
+            {
+              "name": "urgency",
+              "value": "={{ $json.output.urgency }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1328,
+        304
+      ],
+      "id": "81f398ef-0836-4f7e-b3f2-9d8885208f86",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d898dcf7-7f99-4e21-9791-c89cafc0cf58",
+              "leftValue": "={{ $json.output.is_incident }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1056,
+        320
+      ],
+      "id": "bca083f8-97ac-4599-a289-92add3e18894",
+      "name": "If1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "858c8c7a-312c-4258-8874-e4624f6783f4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": ""
+  },
+  "nodeGroups": [],
+  "id": "uyp74B2RRx7JiZYh",
+  "tags": []
+}
